@@ -19,9 +19,9 @@ function slotsForDay(s,date,duration,now=Date.now()){
  const busy=s.bookings.filter(b=>b.date===date&&occupying(b,now)).map(b=>[b.startAt,b.busyEndAt]);
  for(const b of s.blocks.filter(b=>b.date===date))busy.push([epoch(date,b.start),epoch(date,b.end)]);
  const result=[];
- for(const w of s.config.weekly[weekday]||[]){for(let m=mins(w.start);m+duration+s.config.bufferMinutes<=endMins(w.end);m+=10){
+ for(const w of s.config.weekly[weekday]||[]){const windowEnd=endMins(w.end),beforeLivestream=windowEnd===20*60;for(let m=mins(w.start);m+duration+(beforeLivestream?0:s.config.bufferMinutes)<=windowEnd;m+=10){
   if(m>mins(s.config.latestStartTime||'23:00'))continue;
-  const startAt=epoch(date,timeString(m)),endAt=startAt+duration*60000,busyEndAt=endAt+s.config.bufferMinutes*60000;
+  const startAt=epoch(date,timeString(m)),endAt=startAt+duration*60000,busyEndAt=beforeLivestream?Math.min(endAt+s.config.bufferMinutes*60000,epoch(date,w.end)):endAt+s.config.bufferMinutes*60000;
   if(startAt<now+s.config.leadMinutes*60000||busy.some(([a,b])=>overlaps(startAt,busyEndAt,a,b)))continue;
   result.push({time:timeString(m),end:timeString(m+duration),startAt,endAt,busyEndAt});
  }}return result;

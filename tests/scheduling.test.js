@@ -59,3 +59,20 @@ test('live streaming 20-22 is blocked and 23:00 is the final start',()=>{
  assert(!slots.some(x=>x.time>'23:00'));
  const b=reserve(s,request('23:00',30),now,'night');assert(b.busyEndAt<=Date.parse('2026-11-07T00:00:00+08:00'));
 });
+test('final service before livestream may end at 20:00 without trailing buffer',()=>{
+ const s=defaultState(),date='2026-11-06';
+ s.config.weekly[5]=[{start:'09:00',end:'20:00'},{start:'22:00',end:'24:00'}];
+ const ten=slotsForDay(s,date,10,now).find(x=>x.time==='19:50');
+ assert(ten);assert.equal(ten.end,'20:00');assert.equal(ten.busyEndAt,ten.endAt);
+ for(const duration of [20,30,60])assert(!slotsForDay(s,date,duration,now).some(x=>x.time==='19:50'));
+ for(const duration of [10,20,30,60])for(const slot of slotsForDay(s,date,duration,now)){
+  assert(!(slot.time>='20:00'&&slot.time<'22:00'));
+  if(slot.time<'20:00')assert(slot.busyEndAt<=Date.parse(date+'T20:00:00+08:00'));
+  assert(slot.busyEndAt<=Date.parse('2026-11-07T00:00:00+08:00'));
+ }
+ const b=reserve(s,{...request('19:50',10),date},now,'final');
+ assert.equal(b.endAt,b.busyEndAt);
+ assert(!slotsForDay(s,date,10,now).some(x=>x.time==='19:40'));
+ assert(slotsForDay(s,date,10,now).some(x=>x.time==='19:30'));
+ assert(slotsForDay(s,date,10,now).some(x=>x.time==='22:00'));
+});
